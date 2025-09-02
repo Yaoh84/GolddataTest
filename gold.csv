@@ -1,0 +1,51 @@
+name: Fetch Gold Price
+
+on:
+  schedule:
+    - cron: "0 * * * *" # รันทุกชั่วโมง
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 pandas
+
+      - name: Fetch gold price
+        run: |
+          python - << 'EOF'
+          import requests
+          import pandas as pd
+          from bs4 import BeautifulSoup
+
+          url = "https://www.goldtraders.or.th/"
+          r = requests.get(url)
+          soup = BeautifulSoup(r.text, "html.parser")
+
+          # ดึงราคาทอง (ตัวอย่างการดึง)
+          price_element = soup.find("div", class_="Detail").find("b")
+          price = price_element.text.strip() if price_element else "N/A"
+
+          # สร้าง DataFrame
+          df = pd.DataFrame([{"Price": price}])
+
+          # บันทึกเป็น CSV
+          df.to_csv("data/gold.csv", index=False, encoding="utf-8-sig")
+          EOF
+
+      - name: Commit changes
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add data/gold.csv
+          git commit -m "Update gold price CSV" || echo "No changes to commit"
+          git push
